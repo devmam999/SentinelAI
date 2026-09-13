@@ -8,8 +8,8 @@ const features = [
         <path d="M11 6v5l3 3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
       </svg>
     ),
-    label: 'On-Demand Investigation',
-    description: 'When your on-call engineer manually fires an alert from the dashboard, Sentinel investigates immediately — no digging through logs or commit history by hand.',
+    label: 'Manual or Autonomous',
+    description: 'Run manual mode and fire an alert from the dashboard, or connect Sentry for autonomous mode — new production issues trigger the same investigation automatically, with no hand-digging through logs or commit history.',
   },
   {
     icon: (

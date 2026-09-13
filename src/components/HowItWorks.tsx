@@ -4,13 +4,13 @@ const steps = [
   {
     number: '01',
     title: 'Connect your tools',
-    description: 'Connect GitHub and Slack, then upload your runbooks — so Sentinel knows your code, your channels, and your fixes.',
+    description: 'Connect GitHub and Slack, optionally link Sentry for autonomous mode, then upload your runbooks — so Sentinel knows your code, your channels, and your fixes.',
     tag: 'SETUP',
   },
   {
     number: '02',
-    title: 'You fire the alert — Sentinel responds',
-    description: 'From the project dashboard, your on-call engineer manually triggers an alert. Sentinel takes it from there — no automatic paging yet.',
+    title: 'Manual or Sentry — you pick the trigger',
+    description: 'Manual projects: your on-call engineer describes the alert and hits Analyze. Autonomous projects: Sentry webhooks fire on new issues and Sentinel starts the same investigation automatically.',
     tag: 'TRIGGER',
   },
   {

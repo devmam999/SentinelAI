@@ -128,7 +128,7 @@ export default function Hero() {
             marginBottom: 40,
           }}
         >
-          SentinelAI is the AI SRE agent that investigates production incidents the moment your team triggers an alert — correlating commits, runbooks, and impact in seconds.
+          SentinelAI is the AI SRE agent that investigates production incidents in seconds — whether your on-call team fires an alert manually or Sentry detects a new issue autonomously. Same pipeline: commits, runbooks, and impact, correlated instantly.
         </p>
 
         {/* CTAs */}
