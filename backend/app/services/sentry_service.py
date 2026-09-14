@@ -36,10 +36,11 @@ def _require_oauth_config() -> tuple[str, str, str]:
             "Sentry OAuth is not configured. Set SENTRY_CLIENT_ID and "
             "SENTRY_CLIENT_SECRET in backend/.env.local."
         )
-    redirect_uri = settings.sentry_redirect_uri
+    redirect_uri = settings.sentry_oauth_redirect_uri
     if not redirect_uri:
         raise SentryNotConfiguredError(
-            "SENTRY_REDIRECT_URI is not configured for the backend OAuth callback."
+            "Sentry OAuth callback URL is not configured. Set SENTRY_REDIRECT_URI or "
+            "BACKEND_URL in backend/.env.local (production: your Render backend URL)."
         )
     return settings.sentry_client_id, settings.sentry_client_secret, redirect_uri
 

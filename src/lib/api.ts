@@ -1,17 +1,13 @@
 /**
  * Client for the SentinelAI FastAPI backend.
  *
- * Set `VITE_API_URL` to your Render (or other) backend URL in production.
- * Local dev defaults to http://localhost:8000.
+ * Set `VITE_API_URL` in `.env.local` (local) or Vercel env vars (production).
  */
 
 import { formatApiError } from './formatApiError'
+import { API_URL, isApiConfigured } from './env'
 
-const configuredUrl = (import.meta.env.VITE_API_URL as string | undefined)?.trim()?.replace(/\/$/, '')
-
-export const API_URL = configuredUrl || (import.meta.env.DEV ? 'http://localhost:8000' : '')
-
-export const isApiConfigured = Boolean(API_URL)
+export { API_URL, isApiConfigured }
 
 function requireApiUrl(): string {
   if (!API_URL) {

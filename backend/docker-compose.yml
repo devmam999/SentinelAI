@@ -4,12 +4,14 @@ services:
     build: .
     container_name: sentinelai-backend
     ports:
-      - "8000:8000"
+      - "${BACKEND_PORT}:${BACKEND_PORT}"
     env_file:
       - .env.local
     environment:
       # ChromaDB writes here; this path is backed by the dedicated volume below.
       CHROMA_PERSIST_DIR: /app/data/chroma
+      PORT: ${BACKEND_PORT}
+      HOST: ${HOST}
     volumes:
       # ChromaDB's on-disk vector store lives on its own Docker-managed volume,
       # separate from the app image, so indexed runbooks survive rebuilds and

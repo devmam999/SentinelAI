@@ -233,7 +233,7 @@ SentinelAI/
 │
 ├── backend/                      # FastAPI incident-response service (Docker)
 │   ├── app/
-│   │   ├── main.py               # App factory, CORS (localhost + FRONTEND_URL + Vercel)
+│   │   ├── main.py               # App factory, CORS from FRONTEND_URL + CORS_ORIGINS env
 │   │   ├── config.py
 │   │   ├── models/schemas.py
 │   │   ├── services/
@@ -366,22 +366,19 @@ variables only).
 
 2. Fill in:
 
-   ```env
-   VITE_SUPABASE_URL=https://<project-ref>.supabase.co
-   VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_xxxxxxxxxxxx
-   VITE_API_URL=http://localhost:8000
-   ```
+   Copy every variable from [`.env.example`](.env.example), including
+   `VITE_DEV_SERVER_PORT`, `VITE_DEV_SERVER_HOST`, and `VITE_SITE_URL`.
 
 3. Install and run:
 
    ```bash
    npm install
-   npm run dev                    # http://localhost:8443
+   npm run dev                    # URL from VITE_SITE_URL in .env.local
    ```
 
-> Restart the dev server after changing `.env.local`. In production (e.g.
-> Vercel), set the same three variables; point `VITE_API_URL` at your deployed
-> backend URL.
+> Restart the dev server after changing `.env.local`. In production (Vercel),
+> set `VITE_API_URL` to your Render backend URL and `VITE_SITE_URL` to your
+> Vercel URL.
 
 ### Account & UI features
 
@@ -512,7 +509,7 @@ SentinelAI needs **two separate Sentry configurations**. They live in different 
 1. [sentry.io](https://sentry.io) → **Settings** (organization gear icon)
 2. Left sidebar → **Developer Settings** → **OAuth Applications**
 3. Open your app (or create one)
-4. Set **Authorization callback URL** to `http://localhost:8000/api/sentry/callback` (production: your Render URL + `/api/sentry/callback`)
+4. Set **Authorization callback URL** to `{BACKEND_URL}/api/sentry/callback` (from `backend/.env.local`)
 5. Copy **Client ID** → `SENTRY_CLIENT_ID`
 6. Copy **Client Secret** → `SENTRY_CLIENT_SECRET`
 
@@ -654,31 +651,17 @@ consistent everywhere. Indexed runbooks persist in the **`chroma-data`** volume.
    cp .env.example .env.local
    ```
 
-   ```env
-   GEMINI_API_KEY=your-gemini-api-key
-   GITHUB_TOKEN=your-github-pat
-   SLACK_WEBHOOK_URL=https://hooks.slack.com/services/XXX/YYY/ZZZ   # optional fallback
-   FRONTEND_URL=http://localhost:8443                               # production: your Vercel URL
-   # Autonomous mode — see backend/.env.example for full Sentry setup steps:
-   SENTRY_CLIENT_ID=your_oauth_client_id          # OAuth Applications
-   SENTRY_CLIENT_SECRET=your_oauth_client_secret  # OAuth Applications
-   SENTRY_REDIRECT_URI=http://localhost:8000/api/sentry/callback
-   SENTRY_WEBHOOK_SECRET=your_internal_integration_client_secret  # Custom Integrations → Credentials
-   SUPABASE_URL=https://your-project.supabase.co
-   SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
-   # Optional Gemini model overrides (defaults shown):
-   # GEMINI_EMBEDDING_MODEL=gemini-embedding-001   # runbook vectors + validation
-   # GEMINI_MODEL=gemini-2.5-flash                 # incident analysis
-   ```
+   Copy every variable from [`backend/.env.example`](backend/.env.example), including
+   `BACKEND_URL`, `BACKEND_PORT`, `FRONTEND_URL`, and `CORS_ORIGINS`.
 
 2. Build and start:
 
    ```bash
-   docker compose up --build      # http://localhost:8000
+   docker compose --env-file .env.local up --build
    ```
 
-   - API: <http://localhost:8000>
-   - Docs: <http://localhost:8000/docs>
+   - API: value of `BACKEND_URL` in `.env.local`
+   - Docs: `{BACKEND_URL}/docs`
 
 ```bash
 docker compose down              # stop (keeps ChromaDB volume)
@@ -692,23 +675,23 @@ docker compose down -v           # stop and wipe indexed runbooks
 | Service | Role | Required env |
 | ------- | ---- | -------------- |
 | **Vercel** | Frontend SPA | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, **`VITE_API_URL`** (Render backend URL) |
-| **Render** | Backend Docker | `GEMINI_API_KEY`, `GITHUB_TOKEN`, **`FRONTEND_URL`** (Vercel URL, no trailing slash), **`SENTRY_*`** (autonomous), **`SUPABASE_URL`**, **`SUPABASE_SERVICE_ROLE_KEY`** |
+| **Render** | Backend Docker | `GEMINI_API_KEY`, `GITHUB_TOKEN`, **`BACKEND_URL`**, **`FRONTEND_URL`**, **`CORS_ORIGINS`**, **`CORS_ORIGIN_REGEX`**, **`SENTRY_*`** (autonomous), **`SUPABASE_URL`**, **`SUPABASE_SERVICE_ROLE_KEY`** |
 | **Supabase** | Auth + DB + storage | Run `schema.sql`; configure auth URLs (below) |
 
 ### Supabase auth URLs (fixes email verification on production)
 
-**If the confirmation link opens `localhost:3000`, that is a Supabase dashboard
-setting — not your Vercel app.** Supabase defaults Site URL to
-`http://localhost:3000`. Our app runs on port **8443** locally and your **Vercel
-URL** in production.
+**If the confirmation link opens the wrong host**, that is usually a Supabase
+dashboard setting — not your Vercel app. Supabase defaults Site URL to its own
+localhost placeholder. Locally, match **`VITE_SITE_URL`** from `.env.local`; in
+production, use your Vercel URL.
 
 Fix in **Supabase → Authentication → URL Configuration**:
 
 | Setting | Change from | Change to |
 | ------- | ----------- | --------- |
-| **Site URL** | `http://localhost:3000` | `https://your-app.vercel.app` |
+| **Site URL** | Supabase default | `https://your-app.vercel.app` (prod.) or `VITE_SITE_URL` (local) |
 | **Redirect URLs** | (add these) | `https://your-app.vercel.app/auth/callback` |
-| | | `http://localhost:8443/auth/callback` |
+| | | `${VITE_SITE_URL}/auth/callback` |
 | | | `https://*.vercel.app/auth/callback` (optional previews) |
 
 Then **sign up again** (or resend confirmation) — old emails still contain the old
@@ -741,7 +724,8 @@ to apply the deferred-profile triggers and remove any old unconfirmed profile ro
 
 ### Vercel
 
-1. Add env vars above; **`VITE_API_URL` must be your Render URL** (not localhost).
+1. Add env vars from [`.env.example`](.env.example); **`VITE_API_URL`** = Render **`BACKEND_URL`**,
+   **`VITE_SITE_URL`** = your Vercel URL.
 2. Redeploy after changing env vars (Vite bakes `VITE_*` at build time).
 3. `vercel.json` rewrites all routes to `index.html` so `/auth/callback` and
    `/dashboard` work on refresh.
@@ -750,10 +734,11 @@ to apply the deferred-profile triggers and remove any old unconfirmed profile ro
 
 1. Deploy from `backend/Dockerfile`; attach a **persistent disk** at `/app/data/chroma`
    so indexed runbooks survive restarts.
-2. Set **`FRONTEND_URL=https://your-app.vercel.app`** for CORS (regex also allows
-   `https://*.vercel.app` previews).
+2. Set **`BACKEND_URL`**, **`FRONTEND_URL`**, **`PORT`**, and **`CORS_ORIGIN_REGEX`**
+   from [`backend/.env.example`](backend/.env.example).
 3. Set **`SENTRY_*`**, **`SUPABASE_URL`**, and **`SUPABASE_SERVICE_ROLE_KEY`** for autonomous mode.
-4. In Sentry → **Custom Integrations**, create an Internal Integration with webhook URL `https://your-backend.onrender.com/api/sentry/webhook` and copy **Client Secret** to `SENTRY_WEBHOOK_SECRET`.
+4. In Sentry → **Custom Integrations**, webhook URL = `{BACKEND_URL}/api/sentry/webhook`;
+   OAuth callback = `{BACKEND_URL}/api/sentry/callback`.
 
 ### What breaks if misconfigured
 
@@ -762,7 +747,7 @@ to apply the deferred-profile triggers and remove any old unconfirmed profile ro
 | Email link opens localhost | Supabase Site URL still localhost; add production redirect URLs |
 | Email confirm lands on 404 | Missing `vercel.json` SPA rewrite or redirect URL not allowlisted |
 | PKCE code verifier not found | Update the Confirm signup email template (see above) and resend confirmation |
-| Runbook upload / analyze fails | `VITE_API_URL` unset on Vercel → browser calls localhost |
+| Runbook upload / analyze fails | `VITE_API_URL` unset on Vercel |
 | CORS error from frontend | `FRONTEND_URL` missing/wrong on Render |
 | **`Upstream error: no_service`** (analyze) | Invalid or revoked Slack webhook — update the project’s Incoming Webhook URL; incident analysis still saves after the Slack best-effort fix, with a warning in the UI |
 | **Create project blocked** — GitHub error | Repo URL wrong, repo missing, or private repo without `GITHUB_TOKEN` on the backend |
@@ -774,15 +759,18 @@ to apply the deferred-profile triggers and remove any old unconfirmed profile ro
 
 ## Environment variables reference
 
-**Frontend** (`.env.local`)
+**Frontend** (`.env.local` — see [`.env.example`](.env.example))
 
 | Variable | Required | Purpose |
 | -------- | -------- | ------- |
 | `VITE_SUPABASE_URL` | yes | Supabase project URL |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | yes | Browser-safe Supabase key |
-| `VITE_API_URL` | **yes in prod.** | Render backend URL — **required on Vercel**; defaults to `http://localhost:8000` in dev only |
+| `VITE_API_URL` | yes | Backend base URL (`BACKEND_URL` locally, Render URL in prod.) |
+| `VITE_DEV_SERVER_PORT` | yes (local) | Vite dev server port |
+| `VITE_DEV_SERVER_HOST` | yes (local) | Vite bind host (usually `0.0.0.0`) |
+| `VITE_SITE_URL` | yes | Public frontend URL for Supabase auth redirects |
 
-**Backend** (`backend/.env.local`)
+**Backend** (`backend/.env.local` — see [`backend/.env.example`](backend/.env.example))
 
 | Variable | Required | Purpose |
 | -------- | -------- | ------- |
@@ -791,7 +779,15 @@ to apply the deferred-profile triggers and remove any old unconfirmed profile ro
 | `GEMINI_MODEL` | optional | Incident analysis (default `gemini-2.5-flash`) |
 | `GITHUB_TOKEN` | rec. | Rate limits; private repos |
 | `SLACK_WEBHOOK_URL` | optional | Global fallback webhook |
-| `FRONTEND_URL` | prod. | CORS allowlist for your frontend |
+| `BACKEND_URL` | yes | Public backend URL; derives Sentry OAuth callback when `SENTRY_REDIRECT_URI` unset |
+| `BACKEND_PORT` / `PORT` | yes (local Docker) | Uvicorn port and Docker host mapping |
+| `HOST` | yes (local Docker) | Uvicorn bind host |
+| `FRONTEND_URL` | yes | OAuth return URL + CORS |
+| `CORS_ORIGINS` | rec. | Extra comma-separated CORS origins |
+| `CORS_ORIGIN_REGEX` | optional | Regex for preview deployments (e.g. Vercel) |
+| `SENTRY_CLIENT_ID` / `SENTRY_CLIENT_SECRET` | autonomous | Sentry OAuth Application |
+| `SENTRY_WEBHOOK_SECRET` | autonomous | Sentry Internal Integration client secret |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | yes | Server-side Supabase admin |
 
 ---
 
@@ -826,11 +822,13 @@ heading text):
 ### Example: validate GitHub repo and Slack webhook
 
 ```bash
+# Set BACKEND_URL from backend/.env.local, e.g. export BACKEND_URL=https://your-service.onrender.com
+
 # GitHub — repo URL or owner/name
-curl "http://localhost:8000/api/github/validate?repo=your-org/your-repo"
+curl "${BACKEND_URL}/api/github/validate?repo=your-org/your-repo"
 
 # Slack — Incoming Webhook URL (sends a short test message to the channel)
-curl -X POST http://localhost:8000/api/slack/validate \
+curl -X POST "${BACKEND_URL}/api/slack/validate" \
   -H 'Content-Type: application/json' \
   -d '{"webhook_url": "https://hooks.slack.com/services/XXX/YYY/ZZZ"}'
 ```
@@ -838,7 +836,7 @@ curl -X POST http://localhost:8000/api/slack/validate \
 ### Example: analyze an incident
 
 ```bash
-curl -X POST http://localhost:8000/api/incidents/analyze \
+curl -X POST "${BACKEND_URL}/api/incidents/analyze" \
   -H 'Content-Type: application/json' \
   -d '{
     "github_repo": "your-org/your-repo",

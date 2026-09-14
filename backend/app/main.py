@@ -1,7 +1,7 @@
 """FastAPI application entrypoint.
 
-Run locally:
-    uvicorn app.main:app --reload --port 8000
+Run locally (port from PORT / BACKEND_PORT in backend/.env.local):
+    uvicorn app.main:app --reload --host 0.0.0.0 --port $PORT
 """
 
 from fastapi import FastAPI
@@ -24,21 +24,16 @@ def create_app() -> FastAPI:
         ),
     )
 
-    cors_origins = list(settings.cors_origins)
-    if settings.frontend_url:
-        origin = settings.frontend_url.rstrip("/")
-        if origin not in cors_origins:
-            cors_origins.append(origin)
+    cors_kwargs: dict[str, object] = {
+        "allow_origins": settings.cors_origin_list,
+        "allow_credentials": True,
+        "allow_methods": ["*"],
+        "allow_headers": ["*"],
+    }
+    if settings.cors_origin_regex:
+        cors_kwargs["allow_origin_regex"] = settings.cors_origin_regex
 
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=cors_origins,
-        # Allow any Vercel deployment (production + preview URLs).
-        allow_origin_regex=r"https://.*\.vercel\.app",
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+    app.add_middleware(CORSMiddleware, **cors_kwargs)
 
     app.include_router(health.router)
     app.include_router(github.router)

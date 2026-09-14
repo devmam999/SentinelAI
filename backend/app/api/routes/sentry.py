@@ -23,14 +23,23 @@ from ...services.sentry_service import SentryNotConfiguredError
 router = APIRouter(prefix="/api/sentry", tags=["sentry"])
 
 
+def _require_frontend_url() -> str:
+    settings = get_settings()
+    if not settings.frontend_url:
+        raise HTTPException(
+            status_code=503,
+            detail="FRONTEND_URL is not configured. Set it in backend/.env.local or Render environment variables.",
+        )
+    return settings.frontend_url.rstrip("/")
+
+
 def _frontend_return_url(
     project_id: str | None,
     *,
     sentry_oauth: str | None = None,
     error: str | None = None,
 ) -> str:
-    settings = get_settings()
-    base = (settings.frontend_url or "http://localhost:8443").rstrip("/")
+    base = _require_frontend_url()
     path = f"/edit-project/{project_id}" if project_id else "/add-project"
     params: list[str] = []
     if sentry_oauth:

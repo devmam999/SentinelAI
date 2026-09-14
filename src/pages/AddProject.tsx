@@ -257,7 +257,7 @@ export default function AddProject() {
 
     if (!isApiConfigured) {
       const message =
-        'Backend URL is not configured. Set VITE_API_URL or run the backend locally on port 8000.'
+        'Backend URL is not configured. Set VITE_API_URL in .env.local (local) or Vercel environment variables (production).'
       setGithubFieldError(githubChanged ? message : null)
       setSlackFieldError(slackChanged ? message : null)
       console.error('[SentinelAI] Integration validation blocked', { message })

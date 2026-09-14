@@ -19,6 +19,5 @@ COPY app ./app
 ENV CHROMA_PERSIST_DIR=/app/data/chroma
 RUN mkdir -p /app/data/chroma
 
-EXPOSE 8000
-
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# PORT and HOST are supplied via backend/.env.local (see .env.example).
+CMD ["sh", "-c", "uvicorn app.main:app --host ${HOST:-0.0.0.0} --port ${PORT}"]

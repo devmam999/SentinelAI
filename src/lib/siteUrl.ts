@@ -1,20 +1,17 @@
 /**
  * Public site origin for Supabase auth email links.
  *
- * Prefer the live browser origin so confirmation links always match where the
- * user signed up (Vercel production, preview, or localhost).
+ * Prefer the live browser origin so confirmation links match where the user signed up.
+ * Falls back to VITE_SITE_URL from `.env.local` when `window` is unavailable.
  */
+import { SITE_URL } from './env'
+
 export function getSiteUrl(): string {
   if (typeof window !== 'undefined' && window.location.origin) {
     return window.location.origin
   }
 
-  const configured = import.meta.env.VITE_SITE_URL as string | undefined
-  if (configured && !configured.includes('your-')) {
-    return configured.replace(/\/$/, '')
-  }
-
-  return ''
+  return SITE_URL ?? ''
 }
 
 /** Full URL Supabase should redirect to after email confirmation / auth links. */

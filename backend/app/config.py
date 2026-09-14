@@ -7,7 +7,6 @@ so nothing sensitive is ever committed. Access settings through
 
 from functools import lru_cache
 
-from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -41,15 +40,16 @@ class Settings(BaseSettings):
     runbooks_collection: str = "runbooks"
 
     # --- Server ---
-    cors_origins: list[str] = Field(
-        default_factory=lambda: [
-            "http://localhost:8443",
-            "http://localhost:5173",
-            "http://127.0.0.1:8443",
-            "https://sentinel-ai-coral-nine.vercel.app",
-        ]
-    )
-    # Deployed frontend origin for CORS (e.g. your Vercel URL).
+    # Public backend URL (no trailing slash). Used to derive SENTRY_REDIRECT_URI when unset.
+    backend_url: str | None = None
+    # Host/port for uvicorn inside Docker (set via .env.local / Render).
+    host: str = "0.0.0.0"
+    port: int = 8000
+    # Comma-separated browser origins for CORS (local dev defaults in .env.example).
+    cors_origins: str = ""
+    # Optional regex for extra CORS origins (e.g. Vercel preview deployments).
+    cors_origin_regex: str = ""
+    # Deployed frontend origin — OAuth return URLs and CORS (e.g. your Vercel URL).
     frontend_url: str | None = None
 
     # --- Sentry (autonomous mode) ---
@@ -62,6 +62,26 @@ class Settings(BaseSettings):
     # --- Supabase admin (server-side Sentry token storage) ---
     supabase_url: str | None = None
     supabase_service_role_key: str | None = None
+
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        origins: list[str] = []
+        if self.cors_origins:
+            origins.extend(part.strip() for part in self.cors_origins.split(",") if part.strip())
+        if self.frontend_url:
+            origin = self.frontend_url.rstrip("/")
+            if origin not in origins:
+                origins.append(origin)
+        return origins
+
+    @property
+    def sentry_oauth_redirect_uri(self) -> str | None:
+        if self.sentry_redirect_uri:
+            return self.sentry_redirect_uri.strip()
+        if self.backend_url:
+            return f"{self.backend_url.rstrip('/')}/api/sentry/callback"
+        return None
 
 
 @lru_cache
