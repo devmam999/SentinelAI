@@ -4,41 +4,34 @@
  * Invoked by the static schedule in vercel.json (`render-keepalive`).
  * Hobby Schedules may run every 15 minutes (15-minute jitter window).
  *
+ * Must use ESM exports — root package.json has `"type": "module"`.
+ *
  * Env (Vercel project settings):
  *   BACKEND_URL or VITE_API_URL — Render base URL, no trailing slash
  *   CRON_SECRET (optional) — if set, require Authorization: Bearer <secret>
  */
 
-function unauthorized(res) {
-  res.status(401).json({ ok: false, error: 'Unauthorized' })
-}
-
-function authorize(req) {
+function authorize(request) {
   const secret = process.env.CRON_SECRET
   if (!secret) return true
-  const header = req.headers.authorization || ''
+  const header = request.headers.get('authorization') || ''
   return header === `Bearer ${secret}`
 }
 
-module.exports = async function handler(req, res) {
-  if (req.method !== 'GET' && req.method !== 'POST') {
-    res.setHeader('Allow', 'GET, POST')
-    res.status(405).json({ ok: false, error: 'Method not allowed' })
-    return
-  }
-
-  if (!authorize(req)) {
-    unauthorized(res)
-    return
+async function handle(request) {
+  if (!authorize(request)) {
+    return Response.json({ ok: false, error: 'Unauthorized' }, { status: 401 })
   }
 
   const backend = (process.env.BACKEND_URL || process.env.VITE_API_URL || '').replace(/\/$/, '')
   if (!backend) {
-    res.status(500).json({
-      ok: false,
-      error: 'Set BACKEND_URL or VITE_API_URL in Vercel environment variables.',
-    })
-    return
+    return Response.json(
+      {
+        ok: false,
+        error: 'Set BACKEND_URL or VITE_API_URL in Vercel environment variables.',
+      },
+      { status: 500 },
+    )
   }
 
   const healthUrl = `${backend}/health`
@@ -61,17 +54,31 @@ module.exports = async function handler(req, res) {
       // keep raw text
     }
 
-    res.status(upstream.ok ? 200 : 502).json({
-      ok: upstream.ok,
-      upstream_status: upstream.status,
-      health,
-    })
+    return Response.json(
+      {
+        ok: upstream.ok,
+        upstream_status: upstream.status,
+        health,
+      },
+      { status: upstream.ok ? 200 : 502 },
+    )
   } catch (err) {
-    res.status(502).json({
-      ok: false,
-      error: err instanceof Error ? err.message : String(err),
-    })
+    return Response.json(
+      {
+        ok: false,
+        error: err instanceof Error ? err.message : String(err),
+      },
+      { status: 502 },
+    )
   } finally {
     clearTimeout(timer)
   }
+}
+
+export function GET(request) {
+  return handle(request)
+}
+
+export function POST(request) {
+  return handle(request)
 }
