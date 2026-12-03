@@ -1,4 +1,5 @@
 import { API_URL, isApiConfigured, readApiError } from './api'
+import { ensureBackendReady } from './backendWake'
 
 export type SentryOrg = {
   slug: string
@@ -21,6 +22,11 @@ export type SentryConnectionStatus = {
   attachState?: string | null
 }
 
+async function sentryFetch(url: string, init?: RequestInit): Promise<Response> {
+  await ensureBackendReady()
+  return fetch(url, init)
+}
+
 export async function getSentryAuthorizeUrl(userId: string, projectId?: string | null): Promise<string> {
   if (!isApiConfigured) {
     throw new Error('Backend URL is not configured.')
@@ -28,7 +34,7 @@ export async function getSentryAuthorizeUrl(userId: string, projectId?: string |
   const params = new URLSearchParams({ user_id: userId })
   if (projectId) params.set('project_id', projectId)
   const url = `${API_URL}/api/sentry/authorize?${params}`
-  const res = await fetch(url)
+  const res = await sentryFetch(url)
   if (!res.ok) throw await readApiError(res, url)
   const body = (await res.json()) as { authorization_url: string }
   return body.authorization_url
@@ -38,7 +44,7 @@ export async function fetchSentryOrganizations(state: string): Promise<SentryOrg
   if (!isApiConfigured) throw new Error('Backend URL is not configured.')
   const params = new URLSearchParams({ state })
   const url = `${API_URL}/api/sentry/organizations?${params}`
-  const res = await fetch(url)
+  const res = await sentryFetch(url)
   if (!res.ok) throw await readApiError(res, url)
   return res.json()
 }
@@ -47,7 +53,7 @@ export async function fetchSentryProjects(state: string, orgSlug: string): Promi
   if (!isApiConfigured) throw new Error('Backend URL is not configured.')
   const params = new URLSearchParams({ state, org_slug: orgSlug })
   const url = `${API_URL}/api/sentry/projects?${params}`
-  const res = await fetch(url)
+  const res = await sentryFetch(url)
   if (!res.ok) throw await readApiError(res, url)
   const body = (await res.json()) as { projects: SentryProject[] }
   return body.projects
@@ -60,7 +66,7 @@ export async function connectSentryProject(input: {
 }): Promise<SentryConnectionStatus> {
   if (!isApiConfigured) throw new Error('Backend URL is not configured.')
   const url = `${API_URL}/api/sentry/connect`
-  const res = await fetch(url, {
+  const res = await sentryFetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -90,7 +96,7 @@ export async function attachSentryToProject(input: {
 }): Promise<SentryConnectionStatus> {
   if (!isApiConfigured) throw new Error('Backend URL is not configured.')
   const url = `${API_URL}/api/sentry/attach`
-  const res = await fetch(url, {
+  const res = await sentryFetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
