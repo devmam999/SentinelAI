@@ -727,22 +727,8 @@ to apply the deferred-profile triggers and remove any old unconfirmed profile ro
 1. Add env vars from [`.env.example`](.env.example); **`VITE_API_URL`** = Render **`BACKEND_URL`**,
    **`VITE_SITE_URL`** = your Vercel URL.
 2. Redeploy after changing env vars (Vite bakes `VITE_*` at build time).
-3. `vercel.json` rewrites SPA routes to `index.html` (leaves `/api/*` alone) so `/auth/callback` and
+3. `vercel.json` rewrites all routes to `index.html` so `/auth/callback` and
    `/dashboard` work on refresh.
-
-### Render free-tier cold start (spin-up)
-
-Free Render web services sleep after **~15 minutes** idle and take **~1 minute** to wake.
-SentinelAI handles this in two ways:
-
-1. **SPA warm-up** (`src/lib/backendWake.ts`) — as soon as the frontend loads, it pings
-   `GET /health` with retries for up to ~90s, then keeps pinging every 10 minutes while
-   the tab is open. All backend API calls wait for that warm-up first.
-2. **Optional Vercel Cron** (`/api/keepalive` every 12 minutes in `vercel.json`) — keeps
-   Render warm even with no open tabs. Needs a Vercel plan that allows sub-hourly crons
-   (typically **Pro**). Set `BACKEND_URL` or `VITE_API_URL` on Vercel so the cron can reach Render.
-
-Paid Render plans do not spin down; you can remove the cron if you upgrade.
 
 ### Render
 

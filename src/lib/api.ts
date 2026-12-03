@@ -5,7 +5,6 @@
  */
 
 import { formatApiError } from './formatApiError'
-import { ensureBackendReady } from './backendWake'
 import { API_URL, isApiConfigured } from './env'
 
 export { API_URL, isApiConfigured }
@@ -187,17 +186,11 @@ async function parseError(res: Response, url?: string): Promise<string> {
 }
 
 async function fetchBackend(url: string, init?: RequestInit): Promise<Response> {
-  // Wait out a Render cold start when possible so the real request isn't aborted early.
-  await ensureBackendReady()
-
   try {
     return await fetch(url, init)
   } catch (err) {
     throw new ApiRequestError({
-      message:
-        `Could not reach backend at ${API_URL}. ` +
-        'If this is a Render free-tier service, it may still be spinning up — wait about a minute and retry. ' +
-        'Locally: `cd backend && docker compose --env-file .env.local up --build`.',
+      message: `Could not reach backend at ${API_URL}. Start it with \`cd backend && docker compose up --build\`.`,
       status: 0,
       url,
       detail: err instanceof Error ? err.message : String(err),
@@ -222,13 +215,12 @@ export function logApiError(scope: string, err: unknown): void {
 
 /** Run the full incident pipeline: GitHub + runbooks + Gemini, then post to Slack. */
 export async function analyzeIncident(input: AnalyzeInput): Promise<IncidentResponse> {
-  const url = `${requireApiUrl()}/api/incidents/analyze`
-  const res = await fetchBackend(url, {
+  const res = await fetch(`${requireApiUrl()}/api/incidents/analyze`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   })
-  if (!res.ok) throw new Error(await parseError(res, url))
+  if (!res.ok) throw new Error(await parseError(res))
   return res.json()
 }
 
@@ -312,12 +304,11 @@ export async function validateSlackWebhook(webhookUrl: string): Promise<SlackVal
 export async function validateRunbookFile(file: File): Promise<RunbookValidateResult> {
   const form = new FormData()
   form.append('file', file)
-  const url = `${requireApiUrl()}/api/runbooks/validate-file`
-  const res = await fetchBackend(url, {
+  const res = await fetch(`${requireApiUrl()}/api/runbooks/validate-file`, {
     method: 'POST',
     body: form,
   })
-  if (!res.ok) throw new Error(await parseError(res, url))
+  if (!res.ok) throw new Error(await parseError(res))
   return res.json()
 }
 
@@ -332,12 +323,11 @@ export async function indexRunbookFile(
   form.append('title', meta.title)
   if (meta.projectId) form.append('project_id', meta.projectId)
 
-  const url = `${requireApiUrl()}/api/runbooks/index-file`
-  const res = await fetchBackend(url, {
+  const res = await fetch(`${requireApiUrl()}/api/runbooks/index-file`, {
     method: 'POST',
     body: form,
   })
-  if (!res.ok) throw new Error(await parseError(res, url))
+  if (!res.ok) throw new Error(await parseError(res))
 }
 
 /** Index a single runbook for semantic search (plain-text / markdown content). */
@@ -347,11 +337,10 @@ export async function indexRunbook(runbook: {
   content: string
   metadata?: Record<string, string>
 }): Promise<void> {
-  const url = `${requireApiUrl()}/api/runbooks`
-  const res = await fetchBackend(url, {
+  const res = await fetch(`${requireApiUrl()}/api/runbooks`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(runbook),
   })
-  if (!res.ok) throw new Error(await parseError(res, url))
+  if (!res.ok) throw new Error(await parseError(res))
 }
