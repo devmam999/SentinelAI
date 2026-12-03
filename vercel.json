@@ -1,3 +1,16 @@
 {
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
+  ],
+  "schedules": {
+    "render-keepalive": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/keepalive",
+      "requestMethod": "GET"
+    }
+  }
 }

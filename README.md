@@ -727,8 +727,30 @@ to apply the deferred-profile triggers and remove any old unconfirmed profile ro
 1. Add env vars from [`.env.example`](.env.example); **`VITE_API_URL`** = Render **`BACKEND_URL`**,
    **`VITE_SITE_URL`** = your Vercel URL.
 2. Redeploy after changing env vars (Vite bakes `VITE_*` at build time).
-3. `vercel.json` rewrites all routes to `index.html` so `/auth/callback` and
+3. `vercel.json` rewrites SPA routes to `index.html` (leaves `/api/*` alone) so `/auth/callback` and
    `/dashboard` work on refresh.
+
+### Render free-tier keep-alive (Vercel Schedules)
+
+Free Render web services sleep after **~15 minutes** idle and take **~1 minute** to wake.
+This project uses **[Vercel Schedules](https://vercel.com/docs/schedules)** (not legacy Cron Jobs):
+
+1. **`vercel.json` → `schedules.render-keepalive`** — every **15 minutes** (`*/15 * * * *`),
+   Hobby-compatible (Schedules allow every 15 min on Hobby; legacy Cron Jobs were once/day).
+   Calls `GET /api/keepalive`, which pings Render `GET /health`.
+2. **SPA nudge** (`src/lib/backendWake.ts`) — one fire-and-forget `/health` ping when the
+   frontend loads, so a visitor can start spin-up if the service slept between schedule runs
+   (Hobby uses a 15-minute jitter window).
+
+**Vercel env to set:** `VITE_API_URL` (or `BACKEND_URL`) = your Render URL. Optional:
+`CRON_SECRET` — if set, `/api/keepalive` requires `Authorization: Bearer <secret>`
+(Vercel Schedules send this automatically when `CRON_SECRET` is configured).
+
+After deploy: Vercel → project → **Schedules** → confirm `render-keepalive`, then
+**Run Schedule** once to test. Or: `vercel schedules invoke render-keepalive`.
+
+Do **not** add a `crons` entry in `vercel.json` — that is the legacy Cron Jobs API.
+See [Migrating from Cron Jobs to Schedules](https://vercel.com/docs/schedules/migrate-from-cron-jobs).
 
 ### Render
 
